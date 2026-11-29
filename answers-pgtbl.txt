@@ -1,0 +1,40 @@
+1. Explain the output of vmprint.
+
+The output shows a three-level Sv39 page table. Each indentation
+level represents one level of the page-table tree. Non-leaf PTEs
+point to lower-level page tables. Leaf PTEs map virtual pages to
+physical pages.
+
+Page 0 (VA 0x0000–0x0fff) contains the program's instructions
+and data loaded from the ELF file.
+
+Page 1 (VA 0x1000–0x1fff) is the stack guard page. Its PTE is
+valid, but PTE_U is cleared, so the process cannot read or write
+it in user mode. Accessing it causes a page fault.
+
+Page 2 (VA 0x2000–0x2fff) is the user stack. exec places argument
+strings and the argv pointer array in this page.
+
+The high-address mappings are TRAPFRAME and TRAMPOLINE.
+Their PTE_U bits are cleared, preventing user-mode access.
+
+2. Why is srcva + len < srcva necessary in copyin_new?
+
+srcva and len are unsigned 64-bit integers. Their sum can
+overflow and wrap around to a small value, allowing the first
+two checks to miss an invalid memory range.
+
+For example:
+  p->sz = 0x3000
+  srcva = 0x1000
+  len   = 0xfffffffffffff800
+
+The 64-bit sum wraps around:
+  srcva + len = 0x800
+
+Therefore:
+  srcva >= p->sz        is false
+  srcva + len >= p->sz  is false
+  srcva + len < srcva   is true
+
+The third check detects the overflow and rejects the copy.
