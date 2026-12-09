@@ -11,10 +11,10 @@ uint64
 sys_exit(void)
 {
   int n;
-  if(argint(0, &n) < 0)
+  if (argint(0, &n) < 0)
     return -1;
   exit(n);
-  return 0;  // not reached
+  return 0; // not reached
 }
 
 uint64
@@ -33,7 +33,7 @@ uint64
 sys_wait(void)
 {
   uint64 p;
-  if(argaddr(0, &p) < 0)
+  if (argaddr(0, &p) < 0)
     return -1;
   return wait(p);
 }
@@ -41,15 +41,32 @@ sys_wait(void)
 uint64
 sys_sbrk(void)
 {
-  int addr;
   int n;
+  struct proc *p = myproc();
 
-  if(argint(0, &n) < 0)
+  if (argint(0, &n) < 0)
     return -1;
-  addr = myproc()->sz;
-  if(growproc(n) < 0)
-    return -1;
-  return addr;
+
+  uint64 oldsz = myproc()->sz;
+
+  if (n >= 0)
+  {
+    if ((uint64)n > MAXVA - oldsz)
+      return -1;
+    p->sz = oldsz + n;
+  }
+  else
+  {
+    // แปลงเป็น int64 ก่อนกลับเครื่องหมาย เพื่อรองรับ INT_MIN
+    uint64 shrink = (uint64)(-(long long)n);
+
+    if (shrink > oldsz)
+      return -1;
+
+    p->sz = uvmdealloc(p->pagetable, oldsz, oldsz - shrink);
+  }
+
+  return oldsz;
 }
 
 uint64
@@ -58,12 +75,14 @@ sys_sleep(void)
   int n;
   uint ticks0;
 
-  if(argint(0, &n) < 0)
+  if (argint(0, &n) < 0)
     return -1;
   acquire(&tickslock);
   ticks0 = ticks;
-  while(ticks - ticks0 < n){
-    if(myproc()->killed){
+  while (ticks - ticks0 < n)
+  {
+    if (myproc()->killed)
+    {
       release(&tickslock);
       return -1;
     }
@@ -78,7 +97,7 @@ sys_kill(void)
 {
   int pid;
 
-  if(argint(0, &pid) < 0)
+  if (argint(0, &pid) < 0)
     return -1;
   return kill(pid);
 }
