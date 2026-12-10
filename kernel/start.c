@@ -38,6 +38,10 @@ start()
   w_mideleg(0xffff);
   w_sie(r_sie() | SIE_SEIE | SIE_STIE | SIE_SSIE);
 
+  // Allow supervisor mode to access physical memory through PMP entry 0.
+  w_pmpaddr0(0x3fffffffffffffL);
+  w_pmpcfg0(0x0f);
+
   // ask for clock interrupts.
   timerinit();
 
