@@ -1,0 +1,19 @@
+Why can keys be missing with two threads but not with one?
+
+Two threads can insert different keys into the same bucket concurrently.
+Suppose the bucket initially has head H, and A and B are new entries:
+
+1. Thread A sets A->next = H.
+2. Thread B sets B->next = H.
+3. Thread A sets the bucket head to A.
+4. Thread B sets the bucket head to B.
+
+The resulting list is B -> H. Entry A is no longer reachable from the
+bucket head, so a lookup cannot find its key. This is a lost update.
+With one thread, insertions cannot interleave in this way.
+
+The solution uses one mutex per bucket. Each put holds that mutex from
+the start of the lookup through the update or insertion, then unlocks.
+Puts in the same bucket are serialized; puts in different buckets can
+run concurrently. In this program, all put threads are joined before
+get threads start, so the get phase only reads the completed table.
