@@ -38,6 +38,10 @@ start()
   w_mideleg(0xffff);
   w_sie(r_sie() | SIE_SEIE | SIE_STIE | SIE_SSIE);
 
+  // Allow supervisor mode to access all physical memory (TOR, R/W/X).
+  asm volatile("csrw pmpaddr0, %0" : : "r" ((uint64)0x3fffffffffffff));
+  asm volatile("csrw pmpcfg0, %0" : : "r" ((uint64)0x0f));
+
   // ask for clock interrupts.
   timerinit();
 
